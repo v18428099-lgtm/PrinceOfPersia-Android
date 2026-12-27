@@ -91,11 +91,12 @@ public class LevelData {
         lvl.startY = TILE_H * 2; // row 1 floor
         lvl.startFacing = 1;
 
-        // Room (0,0): Starting room with loose tile and torch
+        // Room (0,0): Starting room with open ledge drop, loose tile and torch
         Room r00 = new Room(0);
         fillFloor(r00, 1, 0, 9);
         r00.set(1, 0, Tile.WALL);
         r00.set(1, 2, Tile.TORCH);
+        r00.set(1, 3, Tile.EMPTY); // open ledge to climb down/up to lower floor
         r00.set(1, 5, Tile.PILLAR);
         r00.set(1, 7, Tile.LOOSE);
         r00.set(1, 8, Tile.FLOOR);
@@ -110,11 +111,12 @@ public class LevelData {
         fillCeiling(r00);
         lvl.rooms[0][0] = r00;
 
-        // Room (1,0): Spikes, pressure plate & gate, sword pickup
+        // Room (1,0): Spikes, pressure plate & gate, open ledge to sword pickup below
         Room r10 = new Room(0);
         fillCeiling(r10);
         fillFloor(r10, 1, 0, 9);
         r10.set(1, 1, Tile.TORCH);
+        r10.set(1, 2, Tile.EMPTY); // open ledge down to the sword below
         r10.set(1, 3, Tile.SPIKES);
         r10.set(1, 5, Tile.PLATE_OPEN, 1);
         r10.set(1, 8, Tile.GATE, 1);

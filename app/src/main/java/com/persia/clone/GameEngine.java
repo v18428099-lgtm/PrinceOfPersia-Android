@@ -280,6 +280,48 @@ public class GameEngine {
             return;
         }
 
+        // Handle hanging on a ledge (classic Prince of Persia!)
+        if (prince.state == Prince.State.HANG) {
+            prince.vx = 0f;
+            prince.vy = 0f;
+            if (inputUp || jumpPressed) {
+                prince.state = Prince.State.CLIMB_UP;
+                prince.stateTimer = 0f;
+                sound.playStep();
+            } else if (inputDown) {
+                prince.state = Prince.State.FALL;
+                prince.fallStartY = prince.y;
+                prince.y += 6f;
+                prince.vy = 20f;
+                prince.isOnGround = false;
+                prince.stateTimer = 0f;
+            }
+            return;
+        }
+
+        // Handle climbing up onto a ledge
+        if (prince.state == Prince.State.CLIMB_UP) {
+            prince.vx = 0f;
+            prince.vy = 0f;
+            float climbDuration = 0.42f;
+            float progress = Math.min(1f, prince.stateTimer / climbDuration);
+            float targetFloorY = findUpperLedgeFloorY(prince.x, prince.y);
+            if (targetFloorY < 0f) {
+                targetFloorY = prince.y - 26f;
+            }
+            // Pull body smoothly upward and slightly forward onto the ledge
+            prince.y -= 90f * dt;
+            prince.x += prince.facing * 26f * dt;
+            if (progress >= 1f || prince.y <= targetFloorY) {
+                prince.y = Math.max(0f, targetFloorY);
+                prince.isOnGround = true;
+                prince.state = Prince.State.IDLE;
+                prince.stateTimer = 0f;
+                sound.playStep();
+            }
+            return;
+        }
+
         // Action button: pick up sword / drink potion / enter open exit gate
         if (actionPressed && prince.isOnGround) {
             if (tryInteractWithTile()) {
@@ -310,23 +352,40 @@ public class GameEngine {
                 prince.stateTimer = 0f;
                 prince.vx = 0f;
             } else if (inputDown) {
+                // If near a ledge edge or above an open shaft, lower down into HANG or drop!
+                if (tryLowerDownLedge()) {
+                    return;
+                }
                 prince.state = Prince.State.CROUCH;
                 prince.vx = 0f;
-            } else if (jumpPressed) {
-                if (moveDir != 0) {
+            } else if (jumpPressed || (inputUp && canGrabLedgeAbove())) {
+                if (canGrabLedgeAbove() && !tryEnterExitGate()) {
+                    // Jump straight up to grab the upper ledge!
+                    prince.vx = 0f;
+                    prince.vy = JUMP_VY;
+                    prince.state = Prince.State.JUMP_UP;
+                    prince.isOnGround = false;
+                    prince.fallStartY = prince.y;
+                    prince.stateTimer = 0f;
+                    sound.playJump();
+                } else if (moveDir != 0) {
                     prince.facing = moveDir;
                     prince.vx = moveDir * JUMP_FWD_VX;
                     prince.vy = JUMP_FWD_VY;
                     prince.state = Prince.State.JUMP_FORWARD;
+                    prince.isOnGround = false;
+                    prince.fallStartY = prince.y;
+                    prince.stateTimer = 0f;
+                    sound.playJump();
                 } else {
                     prince.vx = 0f;
                     prince.vy = JUMP_VY;
                     prince.state = Prince.State.JUMP_UP;
+                    prince.isOnGround = false;
+                    prince.fallStartY = prince.y;
+                    prince.stateTimer = 0f;
+                    sound.playJump();
                 }
-                prince.isOnGround = false;
-                prince.fallStartY = prince.y;
-                prince.stateTimer = 0f;
-                sound.playJump();
             } else if (moveDir != 0) {
                 prince.facing = moveDir;
                 float speed = prince.swordDrawn ? RUN_SPEED * 0.62f : RUN_SPEED;
@@ -347,7 +406,10 @@ public class GameEngine {
                 return;
             }
         } else {
-            // In air
+            // In air: allow grabbing a ledge above/beside Prince when holding UP or JUMP
+            if ((inputUp || inputJump) && tryGrabLedge()) {
+                return;
+            }
             if (moveDir != 0 && prince.state == Prince.State.JUMP_UP) {
                 prince.vx += moveDir * 90f * dt;
                 prince.vx = Math.max(-70f, Math.min(70f, prince.vx));
@@ -649,6 +711,113 @@ public class GameEngine {
                     return floorY;
                 }
             }
+        }
+        return -1f;
+    }
+
+    private boolean tryLowerDownLedge() {
+        LevelData.Room room = getCurrentRoom();
+        if (room == null) return false;
+        int col = Math.max(0, Math.min(LevelData.ROOM_COLS - 1, (int) (prince.x / LevelData.TILE_W)));
+        int row = Math.round(prince.y / LevelData.TILE_H) - 1;
+        if (row < 0 || row >= LevelData.ROOM_ROWS - 1) return false;
+
+        // Check if current tile is a gap/fallen loose tile OR an adjacent tile in facing direction is open
+        int checkCol = col;
+        Tile here = room.get(row, col);
+        boolean gapHere = (here == null || !here.isSolidFloor());
+        if (!gapHere) {
+            int nextCol = col + prince.facing;
+            Tile adj = room.get(row, nextCol);
+            if (adj != null && !adj.isSolidFloor()) {
+                float edgeX = prince.facing > 0 ? (col + 1) * LevelData.TILE_W : col * LevelData.TILE_W;
+                if (Math.abs(prince.x - edgeX) < 18f) {
+                    checkCol = nextCol;
+                    gapHere = true;
+                }
+            }
+        }
+        if (gapHere) {
+            // Lower Prince into HANG state at the ledge edge facing the solid floor
+            float ledgeY = (row + 1) * LevelData.TILE_H;
+            prince.x = checkCol * LevelData.TILE_W + LevelData.TILE_W * 0.5f;
+            prince.y = ledgeY + 26f;
+            prince.vx = 0f;
+            prince.vy = 0f;
+            prince.isOnGround = false;
+            prince.fallStartY = prince.y;
+            prince.state = Prince.State.HANG;
+            prince.stateTimer = 0f;
+            sound.playStep();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean canGrabLedgeAbove() {
+        LevelData.Room room = getCurrentRoom();
+        if (room == null) return false;
+        int col = Math.max(0, Math.min(LevelData.ROOM_COLS - 1, (int) (prince.x / LevelData.TILE_W)));
+        int row = Math.round(prince.y / LevelData.TILE_H) - 1;
+        int aboveRow = row - 1;
+        if (aboveRow < 0) return false;
+
+        Tile above = room.get(aboveRow, col);
+        // Must have an open shaft right above head, and a solid ledge adjacent to it
+        if (above != null && !above.isSolidFloor()) {
+            Tile left = room.get(aboveRow, col - 1);
+            Tile right = room.get(aboveRow, col + 1);
+            return (left != null && left.isSolidFloor()) || (right != null && right.isSolidFloor());
+        }
+        return false;
+    }
+
+    private boolean tryGrabLedge() {
+        LevelData.Room room = getCurrentRoom();
+        if (room == null) return false;
+        int col = Math.max(0, Math.min(LevelData.ROOM_COLS - 1, (int) (prince.x / LevelData.TILE_W)));
+        int headRow = (int) ((prince.y - Prince.HEIGHT) / LevelData.TILE_H);
+        if (headRow < 0 || headRow >= LevelData.ROOM_ROWS) return false;
+
+        // Check if Prince's hands are near the bottom of an upper solid ledge
+        float ledgeFloorY = (headRow + 1) * LevelData.TILE_H;
+        float distToLedge = Math.abs((prince.y - Prince.HEIGHT) - ledgeFloorY);
+        if (distToLedge > 16f && Math.abs(prince.y - (ledgeFloorY + 26f)) > 16f) return false;
+
+        Tile here = room.get(headRow, col);
+        if (here != null && !here.isSolidFloor()) {
+            Tile left = room.get(headRow, col - 1);
+            Tile right = room.get(headRow, col + 1);
+            if (left != null && left.isSolidFloor() && prince.facing <= 0) {
+                prince.facing = -1;
+            } else if (right != null && right.isSolidFloor() && prince.facing >= 0) {
+                prince.facing = 1;
+            } else if (right != null && right.isSolidFloor()) {
+                prince.facing = 1;
+            } else if (left != null && left.isSolidFloor()) {
+                prince.facing = -1;
+            } else {
+                return false;
+            }
+            prince.x = col * LevelData.TILE_W + LevelData.TILE_W * 0.5f;
+            prince.y = ledgeFloorY + 26f;
+            prince.vx = 0f;
+            prince.vy = 0f;
+            prince.isOnGround = false;
+            prince.state = Prince.State.HANG;
+            prince.stateTimer = 0f;
+            sound.playStep();
+            return true;
+        }
+        return false;
+    }
+
+    private float findUpperLedgeFloorY(float x, float y) {
+        LevelData.Room room = getCurrentRoom();
+        if (room == null) return -1f;
+        int row = (int) ((y - 26f) / LevelData.TILE_H);
+        if (row >= 0 && row < LevelData.ROOM_ROWS) {
+            return (row + 1) * LevelData.TILE_H;
         }
         return -1f;
     }

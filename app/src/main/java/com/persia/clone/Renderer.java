@@ -248,6 +248,21 @@ public class Renderer {
         canvas.drawCircle(cx - 1.5f, floorY - 5.5f + bob, 1f, paint);
     }
 
+    private void drawLimb(Canvas canvas, float x1, float y1, float x2, float y2, float x3, float y3,
+                          float width, int color, int tipColor, float tipRadius) {
+        paint.setColor(color);
+        paint.setStrokeWidth(width);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawLine(x1, y1, x2, y2, paint);
+        canvas.drawLine(x2, y2, x3, y3, paint);
+        paint.setStrokeWidth(1f);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        if (tipRadius > 0f) {
+            paint.setColor(tipColor);
+            canvas.drawCircle(x3, y3, tipRadius, paint);
+        }
+    }
+
     private void drawPrince(Canvas canvas, Prince p, float time) {
         float x = p.x;
         float y = p.y - 7f; // stand on top of floor slab
@@ -259,55 +274,165 @@ public class Renderer {
             paint.setAlpha(255);
         }
 
+        int skin = Color.rgb(225, 175, 130);
+        int tunic = Color.rgb(245, 238, 224);
+        int sash = Color.rgb(195, 38, 45);
+        int trouser = Color.rgb(235, 230, 218);
+        int boot = Color.rgb(92, 58, 36);
+        int hair = Color.rgb(42, 26, 20);
+
         if (p.state == Prince.State.DEAD) {
-            paint.setColor(Color.rgb(245, 238, 224));
+            paint.setColor(tunic);
             canvas.drawRect(x - 14, y - 5, x + 10, y - 1, paint);
-            paint.setColor(Color.rgb(225, 175, 130));
+            paint.setColor(skin);
             canvas.drawCircle(x + 12, y - 4, 3.5f, paint);
             paint.setAlpha(255);
             return;
         }
 
-        float crouch = (p.state == Prince.State.CROUCH) ? 10f : 0f;
-        float swing = (p.state == Prince.State.RUN) ? (float) Math.sin(p.animTime * 14f) * 6f : 0f;
+        float crouch = 0f;
+        float bodyLean = 0f;
+        float phase = p.animTime * 13f;
 
-        // Legs (baggy white trousers)
-        paint.setColor(Color.rgb(235, 230, 218));
-        canvas.drawLine(x, y - 14 + crouch, x - swing, y, paint);
-        canvas.drawLine(x, y - 14 + crouch, x + swing, y, paint);
-        paint.setStrokeWidth(3f);
-        canvas.drawLine(x, y - 14 + crouch, x - swing, y, paint);
-        canvas.drawLine(x, y - 14 + crouch, x + swing, y, paint);
+        // Default standing joint offsets relative to hip (x, hipY)
+        float lKneeX = -f * 1f, lKneeY = 7f, lFootX = -f * 2f, lFootY = 14f;
+        float rKneeX = f * 2f, rKneeY = 7f, rFootX = f * 2f, rFootY = 14f;
+        float bElbowX = -f * 4f, bElbowY = 6f, bHandX = -f * 5f, bHandY = 12f;
+        float fElbowX = f * 4f, fElbowY = 6f, fHandX = f * 5f, fHandY = 12f;
+
+        switch (p.state) {
+            case RUN: {
+                float s = (float) Math.sin(phase);
+                bodyLean = f * 2.5f;
+                lKneeX = -s * 6f; lKneeY = 6f; lFootX = -s * 10f; lFootY = 13f - Math.max(0f, -s) * 2f;
+                rKneeX = s * 6f; rKneeY = 6f; rFootX = s * 10f; rFootY = 13f - Math.max(0f, s) * 2f;
+                bElbowX = s * 5f; bElbowY = 5f; bHandX = s * 9f; bHandY = 2f + Math.abs(s) * 3f;
+                fElbowX = -s * 5f; fElbowY = 5f; fHandX = -s * 9f; fHandY = 2f + Math.abs(s) * 3f;
+                break;
+            }
+            case CROUCH:
+                crouch = 10f;
+                bodyLean = f * 3f;
+                lKneeX = f * 6f; lKneeY = 3f; lFootX = -f * 1f; lFootY = 5f;
+                rKneeX = f * 7f; rKneeY = 2f; rFootX = f * 3f; rFootY = 5f;
+                bElbowX = -f * 3f; bElbowY = 5f; bHandX = -f * 1f; bHandY = 10f;
+                fElbowX = f * 5f; fElbowY = 6f; fHandX = f * 8f; fHandY = 11f;
+                break;
+            case JUMP_UP:
+                bodyLean = f * 1f;
+                lKneeX = -f * 3f; lKneeY = 5f; lFootX = -f * 4f; lFootY = 11f;
+                rKneeX = f * 4f; rKneeY = 4f; rFootX = f * 3f; rFootY = 10f;
+                bElbowX = -f * 3f; bElbowY = -5f; bHandX = -f * 2f; bHandY = -12f;
+                fElbowX = f * 4f; fElbowY = -6f; fHandX = f * 5f; fHandY = -13f;
+                break;
+            case JUMP_FORWARD:
+                bodyLean = f * 4f;
+                lKneeX = -f * 6f; lKneeY = 4f; lFootX = -f * 12f; lFootY = 9f;
+                rKneeX = f * 7f; rKneeY = 3f; rFootX = f * 10f; rFootY = 10f;
+                bElbowX = -f * 6f; bElbowY = 2f; bHandX = -f * 10f; bHandY = -2f;
+                fElbowX = f * 6f; fElbowY = -1f; fHandX = f * 12f; fHandY = -4f;
+                break;
+            case FALL:
+                lKneeX = -f * 3f; lKneeY = 6f; lFootX = -f * 6f; lFootY = 12f;
+                rKneeX = f * 4f; rKneeY = 6f; rFootX = f * 6f; rFootY = 13f;
+                bElbowX = -f * 5f; bElbowY = -4f; bHandX = -f * 8f; bHandY = -10f;
+                fElbowX = f * 5f; fElbowY = -4f; fHandX = f * 8f; fHandY = -10f;
+                break;
+            case HANG: {
+                float sway = (float) Math.sin(time * 3.5f) * 1.8f;
+                bodyLean = f * 1f;
+                lKneeX = -f * 2f + sway; lKneeY = 7f; lFootX = -f * 3f + sway * 1.4f; lFootY = 14f;
+                rKneeX = f * 2f + sway; rKneeY = 6f; rFootX = f * 2f + sway * 1.2f; rFootY = 13f;
+                // Arms straight up gripping the ledge!
+                bElbowX = -f * 2f; bElbowY = -7f; bHandX = -f * 1f; bHandY = -14f;
+                fElbowX = f * 3f; fElbowY = -7f; fHandX = f * 4f; fHandY = -14f;
+                break;
+            }
+            case CLIMB_UP: {
+                bodyLean = f * 3f;
+                lKneeX = f * 6f; lKneeY = 2f; lFootX = f * 2f; lFootY = 9f;
+                rKneeX = -f * 2f; rKneeY = 6f; rFootX = -f * 4f; rFootY = 13f;
+                bElbowX = f * 2f; bElbowY = -4f; bHandX = f * 6f; bHandY = -8f;
+                fElbowX = f * 6f; fElbowY = -3f; fHandX = f * 10f; fHandY = -6f;
+                break;
+            }
+            case SWORD_IDLE:
+                lKneeX = -f * 4f; lKneeY = 7f; lFootX = -f * 6f; lFootY = 14f;
+                rKneeX = f * 4f; rKneeY = 7f; rFootX = f * 6f; rFootY = 14f;
+                bElbowX = -f * 5f; bElbowY = 3f; bHandX = -f * 8f; bHandY = -1f;
+                fElbowX = f * 5f; fElbowY = 3f; fHandX = f * 9f; fHandY = 2f;
+                break;
+            case SWORD_ATTACK:
+                bodyLean = f * 3f;
+                lKneeX = -f * 6f; lKneeY = 7f; lFootX = -f * 9f; lFootY = 14f;
+                rKneeX = f * 7f; rKneeY = 6f; rFootX = f * 10f; rFootY = 14f;
+                bElbowX = -f * 6f; bElbowY = 2f; bHandX = -f * 10f; bHandY = -2f;
+                fElbowX = f * 7f; fElbowY = 0f; fHandX = f * 13f; fHandY = 0f;
+                break;
+            case SWORD_BLOCK:
+                lKneeX = -f * 4f; lKneeY = 7f; lFootX = -f * 6f; lFootY = 14f;
+                rKneeX = f * 4f; rKneeY = 7f; rFootX = f * 6f; rFootY = 14f;
+                bElbowX = -f * 4f; bElbowY = 4f; bHandX = -f * 6f; bHandY = 1f;
+                fElbowX = f * 5f; fElbowY = -2f; fHandX = f * 8f; fHandY = -8f;
+                break;
+            case DRINK:
+                fElbowX = f * 5f; fElbowY = 1f; fHandX = f * 4f; fHandY = -4f;
+                break;
+            default:
+                break;
+        }
+
+        float hipX = x;
+        float hipY = y - 14f + crouch;
+        float shX = hipX + bodyLean;
+        float shY = hipY - 12f;
+
+        // Back arm
+        drawLimb(canvas, shX, shY, shX + bElbowX, shY + bElbowY, shX + bHandX, shY + bHandY, 2.4f, tunic, skin, 1.4f);
+
+        // Back leg & Front leg (articulated thigh + shin + boot)
+        drawLimb(canvas, hipX, hipY, hipX + lKneeX, hipY + lKneeY, hipX + lFootX, hipY + lFootY, 3.0f, trouser, boot, 1.7f);
+        drawLimb(canvas, hipX, hipY, hipX + rKneeX, hipY + rKneeY, hipX + rFootX, hipY + rFootY, 3.0f, trouser, boot, 1.7f);
+
+        // Red sash & Tunic torso
+        paint.setColor(sash);
+        canvas.drawRect(hipX - 4f, hipY - 3f, hipX + 4f, hipY + 1f, paint);
+        paint.setColor(tunic);
+        paint.setStrokeWidth(7f);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawLine(hipX, hipY - 3f, shX, shY + 1f, paint);
         paint.setStrokeWidth(1f);
-
-        // Red sash
-        paint.setColor(Color.rgb(195, 38, 45));
-        canvas.drawRect(x - 4, y - 18 + crouch, x + 4, y - 14 + crouch, paint);
-
-        // Tunic (off-white vest)
-        paint.setColor(Color.rgb(245, 238, 224));
-        canvas.drawRect(x - 4, y - 28 + crouch, x + 4, y - 17 + crouch, paint);
+        paint.setStrokeCap(Paint.Cap.BUTT);
 
         // Head & dark hair
-        paint.setColor(Color.rgb(225, 175, 130));
-        canvas.drawCircle(x, y - 32 + crouch, 4.2f, paint);
-        paint.setColor(Color.rgb(42, 26, 20));
-        canvas.drawRect(x - 4, y - 36 + crouch, x + 4, y - 33 + crouch, paint);
+        float headX = shX + bodyLean * 0.35f;
+        float headY = shY - 5f;
+        paint.setColor(skin);
+        canvas.drawCircle(headX, headY, 4.0f, paint);
+        paint.setColor(hair);
+        canvas.drawRect(headX - 4f, headY - 4f, headX + 4f, headY - 1f, paint);
 
-        // Sword if drawn
+        // Front arm
+        float handAbsX = shX + fHandX;
+        float handAbsY = shY + fHandY;
+        drawLimb(canvas, shX, shY, shX + fElbowX, shY + fElbowY, handAbsX, handAbsY, 2.5f, tunic, skin, 1.5f);
+
+        // Sword if drawn (attached to Prince's hand!)
         if (p.swordDrawn) {
             paint.setColor(Color.rgb(225, 235, 245));
-            float tipX = x + f * 18;
-            float tipY = y - 23 + crouch;
+            float tipX = handAbsX + f * 16f;
+            float tipY = handAbsY - 2f;
             if (p.state == Prince.State.SWORD_ATTACK) {
-                tipX = x + f * 28;
-                tipY = y - 21 + crouch;
+                tipX = handAbsX + f * 20f;
+                tipY = handAbsY;
             } else if (p.state == Prince.State.SWORD_BLOCK) {
-                tipX = x + f * 11;
-                tipY = y - 34 + crouch;
+                tipX = handAbsX + f * 4f;
+                tipY = handAbsY - 14f;
             }
             paint.setStrokeWidth(1.8f);
-            canvas.drawLine(x + f * 4, y - 22 + crouch, tipX, tipY, paint);
+            canvas.drawLine(handAbsX, handAbsY, tipX, tipY, paint);
+            paint.setColor(Color.rgb(230, 185, 60));
+            canvas.drawCircle(handAbsX, handAbsY, 1.5f, paint);
             paint.setStrokeWidth(1f);
         }
 
@@ -328,37 +453,61 @@ public class Renderer {
         int tunicColor = g.tier == 3 ? Color.rgb(170, 28, 36)
                 : (g.tier == 2 ? Color.rgb(40, 125, 130) : Color.rgb(110, 82, 130));
         int turbanColor = g.tier == 3 ? Color.rgb(235, 195, 65) : Color.rgb(215, 205, 190);
+        int trouser = Color.rgb(62, 52, 58);
+        int boot = Color.rgb(42, 32, 30);
+        int skin = Color.rgb(205, 155, 110);
 
+        float hipX = x;
+        float hipY = y - 14f;
+        float shX = x;
+        float shY = hipY - 12f;
         float swing = (g.state == Guard.State.APPROACH) ? (float) Math.sin(g.animTime * 10f) * 5f : 0f;
-        paint.setColor(Color.rgb(62, 52, 58));
-        paint.setStrokeWidth(3f);
-        canvas.drawLine(x, y - 14, x - swing, y, paint);
-        canvas.drawLine(x, y - 14, x + swing, y, paint);
-        paint.setStrokeWidth(1f);
 
-        // Tunic
+        // Back arm
+        drawLimb(canvas, shX, shY, shX - f * 5f, shY + 4f, shX - f * 7f, shY + 1f, 2.5f, tunicColor, skin, 1.4f);
+
+        // Articulated legs
+        drawLimb(canvas, hipX, hipY, hipX - swing * 0.6f - f * 2f, hipY + 7f, hipX - swing - f * 4f, y, 3.1f, trouser, boot, 1.7f);
+        drawLimb(canvas, hipX, hipY, hipX + swing * 0.6f + f * 3f, hipY + 7f, hipX + swing + f * 4f, y, 3.1f, trouser, boot, 1.7f);
+
+        // Tunic torso
         paint.setColor(tunicColor);
-        canvas.drawRect(x - 5, y - 29, x + 5, y - 14, paint);
+        paint.setStrokeWidth(8f);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawLine(hipX, hipY - 2f, shX, shY + 1f, paint);
+        paint.setStrokeWidth(1f);
+        paint.setStrokeCap(Paint.Cap.BUTT);
 
         // Head & turban
-        paint.setColor(Color.rgb(205, 155, 110));
-        canvas.drawCircle(x, y - 33, 4.2f, paint);
+        paint.setColor(skin);
+        canvas.drawCircle(shX, shY - 5f, 4.1f, paint);
         paint.setColor(turbanColor);
-        canvas.drawRect(x - 5, y - 39, x + 5, y - 34, paint);
+        canvas.drawRect(shX - 5f, shY - 11f, shX + 5f, shY - 6f, paint);
+
+        // Front sword arm
+        float fElbowX = f * 5f, fElbowY = 3f, fHandX = f * 9f, fHandY = 2f;
+        if (g.state == Guard.State.ATTACK) {
+            fElbowX = f * 7f; fElbowY = 0f; fHandX = f * 13f; fHandY = 1f;
+        } else if (g.state == Guard.State.BLOCK) {
+            fElbowX = f * 5f; fElbowY = -2f; fHandX = f * 8f; fHandY = -8f;
+        }
+        float handAbsX = shX + fHandX;
+        float handAbsY = shY + fHandY;
+        drawLimb(canvas, shX, shY, shX + fElbowX, shY + fElbowY, handAbsX, handAbsY, 2.6f, tunicColor, skin, 1.5f);
 
         // Sword
         paint.setColor(Color.rgb(220, 225, 235));
-        float tipX = x + f * 18;
-        float tipY = y - 23;
+        float tipX = handAbsX + f * 15f;
+        float tipY = handAbsY - 2f;
         if (g.state == Guard.State.ATTACK) {
-            tipX = x + f * 28;
-            tipY = y - 20;
+            tipX = handAbsX + f * 20f;
+            tipY = handAbsY;
         } else if (g.state == Guard.State.BLOCK) {
-            tipX = x + f * 10;
-            tipY = y - 35;
+            tipX = handAbsX + f * 3f;
+            tipY = handAbsY - 14f;
         }
         paint.setStrokeWidth(1.8f);
-        canvas.drawLine(x + f * 4, y - 22, tipX, tipY, paint);
+        canvas.drawLine(handAbsX, handAbsY, tipX, tipY, paint);
         paint.setStrokeWidth(1f);
     }
 
