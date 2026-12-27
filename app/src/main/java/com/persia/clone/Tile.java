@@ -48,14 +48,13 @@ public class Tile {
     }
 
     public boolean isSolidFloor() {
-        if (type == FLOOR || type == WALL || type == SPIKES || type == PLATE_OPEN
-                || type == PLATE_CLOSE || type == EXIT || type == CHOMPER) {
-            return true;
+        if (type == EMPTY) {
+            return false;
         }
         if (type == LOOSE) {
             return looseState < 2;
         }
-        return false;
+        return true;
     }
 
     public boolean isSolidWall() {
