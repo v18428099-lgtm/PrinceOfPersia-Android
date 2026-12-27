@@ -105,13 +105,13 @@ public class LevelData {
         fillCeiling(r00);
         fillFloor(r00, 1, 0, 9);
         r00.set(1, 0, Tile.WALL);
-        r00.set(1, 2, Tile.TORCH);
-        r00.set(1, 3, Tile.EMPTY); // open ledge to climb down/up
-        r00.set(1, 5, Tile.PILLAR);
-        r00.set(1, 7, Tile.LOOSE);
+        r00.set(1, 1, Tile.TORCH);
+        r00.set(1, 4, Tile.EMPTY); // open ledge to climb down/up (away from torch)
+        r00.set(1, 6, Tile.PILLAR);
+        r00.set(1, 8, Tile.LOOSE);
         fillFloor(r00, 2, 0, 9);
         r00.set(2, 0, Tile.WALL);
-        r00.set(2, 3, Tile.POTION_HEAL);
+        r00.set(2, 4, Tile.POTION_HEAL);
         r00.set(2, 9, Tile.WALL);
         lvl.rooms[0][0] = r00;
 
@@ -119,10 +119,10 @@ public class LevelData {
         Room r10 = new Room(0);
         fillCeiling(r10);
         fillFloor(r10, 1, 0, 9);
-        r10.set(1, 1, Tile.TORCH);
+        r10.set(1, 0, Tile.TORCH);
         r10.set(1, 2, Tile.EMPTY); // climb down to get the sword
-        r10.set(1, 3, Tile.SPIKES);
-        r10.set(1, 5, Tile.PLATE_OPEN, 1);
+        r10.set(1, 4, Tile.SPIKES);
+        r10.set(1, 6, Tile.PLATE_OPEN, 1);
         r10.set(1, 8, Tile.GATE, 1);
         r10.set(1, 7, Tile.TORCH);
         fillFloor(r10, 2, 0, 9);
@@ -193,26 +193,27 @@ public class LevelData {
         lvl.startY = TILE_H * 2;
         lvl.startFacing = 1;
 
-        // Room 0: Traps + Potion variety + optional ledge drop
+        // Room 0: Traps + Potion variety + open ledge drop to lower floor
         Room r0 = new Room(theme);
         fillCeiling(r0);
         fillFloor(r0, 1, 0, 9);
         r0.set(1, 0, Tile.WALL);
-        r0.set(1, 2, Tile.TORCH);
-        r0.set(1, 3, n % 2 == 0 ? Tile.CHOMPER : Tile.SPIKES);
+        r0.set(1, 2, Tile.EMPTY); // open ledge to climb down/up to row 2
+        r0.set(1, 4, n % 2 == 0 ? Tile.CHOMPER : Tile.SPIKES);
         if (n == 2 || n == 8) {
-            r0.set(1, 5, Tile.POTION_POISON);
+            r0.set(1, 6, Tile.POTION_POISON);
         } else if (n == 4 || n == 7) {
-            r0.set(1, 5, Tile.POTION_SLOW_FALL);
+            r0.set(1, 6, Tile.POTION_SLOW_FALL);
         } else if (n == 5 || n == 9) {
-            r0.set(1, 5, Tile.POTION_INVERT);
+            r0.set(1, 6, Tile.POTION_INVERT);
         } else {
-            r0.set(1, 5, Tile.POTION_HEAL);
+            r0.set(1, 6, Tile.POTION_HEAL);
         }
-        r0.set(1, 7, n >= 6 ? Tile.CHOMPER : Tile.SPIKES);
+        r0.set(1, 8, n >= 6 ? Tile.CHOMPER : Tile.SPIKES);
         fillFloor(r0, 2, 0, 9);
         r0.set(2, 0, Tile.WALL);
         r0.set(2, 4, Tile.POTION_LIFE);
+        r0.set(2, 6, Tile.TORCH);
         r0.set(2, 9, Tile.WALL);
         lvl.rooms[0][0] = r0;
 
