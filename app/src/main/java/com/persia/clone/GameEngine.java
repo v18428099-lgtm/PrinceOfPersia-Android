@@ -825,10 +825,10 @@ public class GameEngine {
             }
         }
         if (gapHere) {
-            // Lower Prince into HANG state at the ledge edge facing the solid floor
+            // Lower Prince into HANG state with hands gripping the exact ledge surface (ledgeY - 7)
             float ledgeY = (row + 1) * LevelData.TILE_H;
             prince.x = checkCol * LevelData.TILE_W + LevelData.TILE_W * 0.5f;
-            prince.y = ledgeY + 26f;
+            prince.y = ledgeY + 40f;
             prince.vx = 0f;
             prince.vy = 0f;
             prince.isOnGround = false;
@@ -869,7 +869,7 @@ public class GameEngine {
         // Check if Prince's hands are near the bottom of an upper solid ledge
         float ledgeFloorY = (headRow + 1) * LevelData.TILE_H;
         float distToLedge = Math.abs((prince.y - Prince.HEIGHT) - ledgeFloorY);
-        if (distToLedge > 16f && Math.abs(prince.y - (ledgeFloorY + 26f)) > 16f) return false;
+        if (distToLedge > 16f && Math.abs(prince.y - (ledgeFloorY + 40f)) > 16f) return false;
 
         Tile here = room.get(headRow, col);
         if (here != null && !here.isSolidFloor()) {
@@ -887,7 +887,7 @@ public class GameEngine {
                 return false;
             }
             prince.x = col * LevelData.TILE_W + LevelData.TILE_W * 0.5f;
-            prince.y = ledgeFloorY + 26f;
+            prince.y = ledgeFloorY + 40f;
             prince.vx = 0f;
             prince.vy = 0f;
             prince.isOnGround = false;
