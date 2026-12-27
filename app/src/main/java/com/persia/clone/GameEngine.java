@@ -3,6 +3,7 @@ package com.persia.clone;
 public class GameEngine {
     public enum Mode {
         TITLE,
+        CUTSCENE,
         PLAYING,
         LEVEL_COMPLETE,
         GAME_OVER,
@@ -13,6 +14,7 @@ public class GameEngine {
     public static final float VIRTUAL_H = 200f;
     public static final float GRAVITY = 520f;
     public static final float RUN_SPEED = 78f;
+    public static final float WALK_SPEED = 36f;
     public static final float JUMP_VY = -195f;
     public static final float JUMP_FWD_VX = 98f;
     public static final float JUMP_FWD_VY = -155f;
@@ -27,6 +29,10 @@ public class GameEngine {
 
     public float timeRemaining = 3600f; // 60 minutes classic timer
     public float worldTime = 0f;
+    public float slowFallTimer = 0f;
+    public float invertTimer = 0f;
+    public float cutsceneTimer = 0f;
+    public String cutsceneText = "";
     public String bannerText = "";
     public float bannerTimer = 0f;
     public Guard activeGuard = null;
@@ -39,6 +45,7 @@ public class GameEngine {
     public boolean inputJump = false;
     public boolean inputAttack = false;
     public boolean inputAction = false;
+    public boolean inputWalk = false;
 
     private boolean prevJump = false;
     private boolean prevAttack = false;
@@ -56,8 +63,21 @@ public class GameEngine {
     public void startNewGame() {
         timeRemaining = 3600f;
         loadLevel(1, false, 3);
+        startCutscene("THE SANDS OF TIME BEGIN...", 3.2f);
+    }
+
+    public void restoreFromSave(int levelNum, int maxHp, float timeLeft) {
+        if (levelNum < 1 || levelNum > LevelData.TOTAL_LEVELS) return;
+        this.timeRemaining = Math.max(60f, timeLeft);
+        loadLevel(levelNum, levelNum > 1, Math.max(3, maxHp));
         mode = Mode.PLAYING;
-        showBanner(level.name, 2.5f);
+        showBanner("RESUMED " + level.name, 2.2f);
+    }
+
+    public void startCutscene(String text, float duration) {
+        this.cutsceneText = text;
+        this.cutsceneTimer = duration;
+        this.mode = Mode.CUTSCENE;
     }
 
     public void restartLevel() {
@@ -71,8 +91,13 @@ public class GameEngine {
         if (currentLevelNumber < LevelData.TOTAL_LEVELS) {
             currentLevelNumber++;
             loadLevel(currentLevelNumber, true, prince.maxHp);
-            mode = Mode.PLAYING;
-            showBanner(level.name, 2.5f);
+            if (currentLevelNumber == 4 || currentLevelNumber == 7 || currentLevelNumber == 10 || currentLevelNumber == 12) {
+                String msg = currentLevelNumber == 12 ? "JAFFAR AWAITS IN THE TOWER..." : "THE PRINCESS WAITS...";
+                startCutscene(msg, 3.0f);
+            } else {
+                mode = Mode.PLAYING;
+                showBanner(level.name, 2.5f);
+            }
         } else {
             mode = Mode.VICTORY;
             sound.playLevelClear();
@@ -86,6 +111,8 @@ public class GameEngine {
         roomRow = level.startRoomRow;
         prince.reset(level.startX, level.startY, level.startFacing, keepSword, Math.max(3, maxHp));
         activeGuard = null;
+        slowFallTimer = 0f;
+        invertTimer = 0f;
     }
 
     public void showBanner(String text, float duration) {
@@ -104,6 +131,12 @@ public class GameEngine {
         if (bannerTimer > 0f) {
             bannerTimer -= dt;
         }
+        if (slowFallTimer > 0f) {
+            slowFallTimer = Math.max(0f, slowFallTimer - dt);
+        }
+        if (invertTimer > 0f) {
+            invertTimer = Math.max(0f, invertTimer - dt);
+        }
 
         boolean jumpPressed = inputJump && !prevJump;
         boolean attackPressed = inputAttack && !prevAttack;
@@ -115,6 +148,15 @@ public class GameEngine {
         if (mode == Mode.TITLE) {
             if (jumpPressed || attackPressed || actionPressed) {
                 startNewGame();
+            }
+            return;
+        }
+
+        if (mode == Mode.CUTSCENE) {
+            cutsceneTimer -= dt;
+            if (cutsceneTimer <= 0f || jumpPressed || attackPressed || actionPressed) {
+                mode = Mode.PLAYING;
+                showBanner(level.name, 2.2f);
             }
             return;
         }
@@ -394,12 +436,12 @@ public class GameEngine {
                 }
             } else if (moveDir != 0) {
                 prince.facing = moveDir;
-                float speed = prince.swordDrawn ? RUN_SPEED * 0.62f : RUN_SPEED;
+                float speed = inputWalk ? WALK_SPEED : (prince.swordDrawn ? RUN_SPEED * 0.62f : RUN_SPEED);
                 prince.vx = moveDir * speed;
                 prince.state = Prince.State.RUN;
                 stepSoundTimer -= dt;
                 if (stepSoundTimer <= 0f) {
-                    stepSoundTimer = 0.24f;
+                    stepSoundTimer = inputWalk ? 0.38f : 0.24f;
                     sound.playStep();
                 }
             } else {
@@ -420,7 +462,11 @@ public class GameEngine {
                 prince.vx += moveDir * 90f * dt;
                 prince.vx = Math.max(-70f, Math.min(70f, prince.vx));
             }
-            prince.vy += GRAVITY * dt;
+            float grav = slowFallTimer > 0f ? GRAVITY * 0.35f : GRAVITY;
+            prince.vy += grav * dt;
+            if (slowFallTimer > 0f && prince.vy > 75f) {
+                prince.vy = 75f;
+            }
             if (prince.vy > 20f) {
                 prince.state = Prince.State.FALL;
             }
@@ -443,7 +489,7 @@ public class GameEngine {
             if (floorY >= 0f) {
                 if (!prince.isOnGround) {
                     float fallDist = floorY - prince.fallStartY;
-                    if (fallDist > LevelData.TILE_H * 1.45f) {
+                    if (slowFallTimer <= 0f && fallDist > LevelData.TILE_H * 1.45f) {
                         prince.takeDamage(1);
                         sound.playHit();
                     } else if (fallDist > 20f) {
@@ -499,12 +545,12 @@ public class GameEngine {
         int col = (int) (prince.x / LevelData.TILE_W);
         int row = Math.round(prince.y / LevelData.TILE_H) - 1;
 
-        // Retract spikes that the Prince is not currently standing on
+        // Retract spikes that the Prince is not currently standing on (and safe during careful walk!)
         for (int r = 0; r < LevelData.ROOM_ROWS; r++) {
             for (int c = 0; c < LevelData.ROOM_COLS; c++) {
                 Tile tile = room.tiles[r][c];
                 if (tile.type == Tile.SPIKES) {
-                    tile.spikeActive = (r == row && c == col && prince.isOnGround);
+                    tile.spikeActive = (r == row && c == col && prince.isOnGround && !inputWalk);
                 }
             }
         }
@@ -513,7 +559,7 @@ public class GameEngine {
         if (t == null) return;
 
         if (t.type == Tile.SPIKES) {
-            if (t.spikeExtend > 0.65f && prince.isOnGround
+            if (!inputWalk && t.spikeExtend > 0.65f && prince.isOnGround
                     && Math.abs(prince.y - (row + 1) * LevelData.TILE_H) < 10f) {
                 if (prince.invulnTimer <= 0f) {
                     prince.takeDamage(1);
@@ -567,6 +613,30 @@ public class GameEngine {
                 prince.stateTimer = 0f;
                 sound.playPotion();
                 showBanner("MAX LIFE INCREASED!", 1.8f);
+                return true;
+            } else if (t.type == Tile.POTION_POISON) {
+                t.collected = true;
+                prince.state = Prince.State.DRINK;
+                prince.stateTimer = 0f;
+                prince.takeDamage(1);
+                sound.playHit();
+                showBanner("POISON! -1 HEALTH", 1.6f);
+                return true;
+            } else if (t.type == Tile.POTION_SLOW_FALL) {
+                t.collected = true;
+                slowFallTimer = 12f;
+                prince.state = Prince.State.DRINK;
+                prince.stateTimer = 0f;
+                sound.playPotion();
+                showBanner("FEATHER FALL (12S)", 1.8f);
+                return true;
+            } else if (t.type == Tile.POTION_INVERT) {
+                t.collected = true;
+                invertTimer = 10f;
+                prince.state = Prince.State.DRINK;
+                prince.stateTimer = 0f;
+                sound.playPotion();
+                showBanner("UPSIDE DOWN (10S)", 1.8f);
                 return true;
             } else if (t.type == Tile.EXIT && t.openAmount >= 0.75f) {
                 return tryEnterExitGate();

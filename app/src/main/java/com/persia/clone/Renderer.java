@@ -43,8 +43,20 @@ public class Renderer {
     }
 
     public void render(Canvas canvas, GameEngine engine) {
+        if (engine.mode == GameEngine.Mode.CUTSCENE) {
+            drawCutscene(canvas, engine.cutsceneText, engine.worldTime);
+            return;
+        }
+
         LevelData.Room room = engine.getCurrentRoom();
         int theme = room != null ? room.theme : 0;
+
+        boolean inverted = engine.invertTimer > 0f;
+        if (inverted) {
+            canvas.save();
+            canvas.translate(0, 186f);
+            canvas.scale(1f, -1f);
+        }
 
         // Background fill
         paint.setColor(BG_COLORS[theme]);
@@ -66,6 +78,10 @@ public class Renderer {
 
         // Draw Prince
         drawPrince(canvas, engine.prince, engine.worldTime);
+
+        if (inverted) {
+            canvas.restore();
+        }
 
         // Classic MS-DOS bottom HUD bar
         drawHud(canvas, engine);
@@ -211,6 +227,18 @@ public class Renderer {
 
                     case Tile.POTION_LIFE:
                         if (!t.collected) drawPotion(canvas, x + 16, floorY - 7, Color.rgb(80, 220, 255), time);
+                        break;
+
+                    case Tile.POTION_POISON:
+                        if (!t.collected) drawPotion(canvas, x + 16, floorY - 7, Color.rgb(70, 210, 80), time);
+                        break;
+
+                    case Tile.POTION_SLOW_FALL:
+                        if (!t.collected) drawPotion(canvas, x + 16, floorY - 7, Color.rgb(245, 215, 70), time);
+                        break;
+
+                    case Tile.POTION_INVERT:
+                        if (!t.collected) drawPotion(canvas, x + 16, floorY - 7, Color.rgb(190, 95, 240), time);
                         break;
 
                     case Tile.SWORD:
@@ -594,6 +622,76 @@ public class Renderer {
         paint.setColor(Color.WHITE);
         paint.setTextSize(9f);
         canvas.drawText(sub, 160, 112, paint);
+        paint.setTextAlign(Paint.Align.LEFT);
+    }
+
+    private void drawCutscene(Canvas canvas, String text, float time) {
+        // Dark palace chamber backdrop
+        paint.setColor(Color.rgb(18, 10, 26));
+        canvas.drawRect(0, 0, 320, 200, paint);
+
+        // Tall arched moonlit window
+        paint.setColor(Color.rgb(38, 46, 82));
+        canvas.drawRect(195, 34, 255, 118, paint);
+        canvas.drawOval(195, 18, 255, 52, paint);
+        paint.setColor(Color.rgb(235, 230, 200));
+        canvas.drawCircle(235, 42, 8f, paint);
+
+        // Chamber floor
+        paint.setColor(Color.rgb(92, 68, 52));
+        canvas.drawRect(0, 134, 320, 200, paint);
+        paint.setColor(Color.rgb(140, 108, 76));
+        canvas.drawRect(0, 134, 320, 140, paint);
+
+        // Animated Hourglass (left side)
+        float hx = 88f, hy = 82f;
+        paint.setColor(Color.rgb(210, 175, 95));
+        canvas.drawRect(hx - 18, hy - 26, hx + 18, hy - 22, paint);
+        canvas.drawRect(hx - 18, hy + 22, hx + 18, hy + 26, paint);
+        // Glass triangles
+        paint.setColor(Color.rgb(160, 190, 210));
+        path.reset();
+        path.moveTo(hx - 14, hy - 22);
+        path.lineTo(hx + 14, hy - 22);
+        path.lineTo(hx, hy);
+        path.close();
+        canvas.drawPath(path, paint);
+        path.reset();
+        path.moveTo(hx - 14, hy + 22);
+        path.lineTo(hx + 14, hy + 22);
+        path.lineTo(hx, hy);
+        path.close();
+        canvas.drawPath(path, paint);
+        // Falling sand
+        float sandY = hy + ((time * 28f) % 20f);
+        paint.setColor(Color.rgb(245, 205, 110));
+        canvas.drawLine(hx, hy, hx, hy + 20, paint);
+        canvas.drawCircle(hx, sandY, 1.8f, paint);
+        canvas.drawRect(hx - 10, hy + 16, hx + 10, hy + 22, paint);
+
+        // Princess silhouette (right side)
+        float px = 215f, py = 134f;
+        paint.setColor(Color.rgb(225, 175, 130));
+        canvas.drawCircle(px, py - 38, 4.5f, paint);
+        paint.setColor(Color.rgb(215, 70, 95)); // Royal gown
+        path.reset();
+        path.moveTo(px - 4, py - 32);
+        path.lineTo(px + 4, py - 32);
+        path.lineTo(px + 10, py);
+        path.lineTo(px - 10, py);
+        path.close();
+        canvas.drawPath(path, paint);
+        paint.setColor(Color.rgb(245, 205, 85)); // Tiara
+        canvas.drawRect(px - 4, py - 44, px + 4, py - 42, paint);
+
+        // Caption
+        paint.setColor(Color.rgb(245, 210, 115));
+        paint.setTextSize(10f);
+        paint.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText(text, 160, 166, paint);
+        paint.setColor(Color.rgb(185, 175, 160));
+        paint.setTextSize(8f);
+        canvas.drawText("TAP JUMP OR ACTION TO CONTINUE", 160, 184, paint);
         paint.setTextAlign(Paint.Align.LEFT);
     }
 }

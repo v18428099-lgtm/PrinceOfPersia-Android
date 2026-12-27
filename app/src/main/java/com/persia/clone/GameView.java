@@ -27,7 +27,10 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private final RectF btnJump = new RectF();
     private final RectF btnAttack = new RectF();
     private final RectF btnAction = new RectF();
+    private final RectF btnWalk = new RectF();
     private final RectF btnMute = new RectF();
+    private final RectF btnSave = new RectF();
+    private final RectF btnLoad = new RectF();
 
     public GameView(Context context) {
         super(context);
@@ -99,9 +102,14 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         btnJump.set(w - pad - unit * 1.1f, h - unit * 2.25f - pad, w - pad, h - unit * 1.15f - pad);
         btnAttack.set(w - pad - unit * 2.4f, h - unit * 1.25f - pad, w - pad - unit * 1.3f, h - unit * 0.15f - pad);
         btnAction.set(w - pad - unit * 1.1f, h - unit * 1.1f - pad * 0.4f, w - pad, h - pad * 0.4f);
+        btnWalk.set(w - pad - unit * 2.4f, h - unit * 2.35f - pad, w - pad - unit * 1.3f, h - unit * 1.35f - pad);
 
-        // Mute button top-right
-        btnMute.set(w - pad - unit * 0.85f, pad * 0.7f, w - pad * 0.7f, pad * 0.7f + unit * 0.65f);
+        // Top-right utility buttons: Save, Load, Mute
+        float topY = pad * 0.7f;
+        float topH = unit * 0.65f;
+        btnMute.set(w - pad - unit * 0.85f, topY, w - pad * 0.7f, topY + topH);
+        btnLoad.set(w - pad - unit * 1.85f, topY, w - pad - unit * 1.0f, topY + topH);
+        btnSave.set(w - pad - unit * 2.85f, topY, w - pad - unit * 2.0f, topY + topH);
     }
 
     @Override
@@ -159,6 +167,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         drawControlButton(canvas, btnJump, "JMP", engine.inputJump);
         drawControlButton(canvas, btnAttack, "ATK", engine.inputAttack);
         drawControlButton(canvas, btnAction, "ACT", engine.inputAction);
+        drawControlButton(canvas, btnWalk, "WLK", engine.inputWalk);
+        drawControlButton(canvas, btnSave, "SAV", false);
+        drawControlButton(canvas, btnLoad, "LOD", false);
         drawControlButton(canvas, btnMute, soundManager.isMuted() ? "🔇" : "🔊", false);
     }
 
@@ -192,11 +203,34 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 soundManager.setMuted(!soundManager.isMuted());
                 return true;
             }
+            if (btnSave.contains(tx, ty)) {
+                getContext().getSharedPreferences("pop_save", Context.MODE_PRIVATE)
+                        .edit()
+                        .putInt("level", engine.currentLevelNumber)
+                        .putInt("maxHp", engine.prince.maxHp)
+                        .putFloat("timeLeft", engine.timeRemaining)
+                        .apply();
+                engine.showBanner("GAME SAVED (LVL " + engine.currentLevelNumber + ")", 1.6f);
+                return true;
+            }
+            if (btnLoad.contains(tx, ty)) {
+                android.content.SharedPreferences prefs =
+                        getContext().getSharedPreferences("pop_save", Context.MODE_PRIVATE);
+                int lvl = prefs.getInt("level", -1);
+                if (lvl > 0) {
+                    int maxHp = prefs.getInt("maxHp", 3);
+                    float timeLeft = prefs.getFloat("timeLeft", 3600f);
+                    engine.restoreFromSave(lvl, maxHp, timeLeft);
+                } else {
+                    engine.showBanner("NO SAVE FOUND", 1.5f);
+                }
+                return true;
+            }
         }
 
         // Recompute all active pointers
         boolean left = false, right = false, up = false, down = false;
-        boolean jump = false, attack = false, act = false;
+        boolean jump = false, attack = false, act = false, walk = false;
 
         if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) {
             int count = event.getPointerCount();
@@ -213,6 +247,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 if (btnJump.contains(px, py)) jump = true;
                 if (btnAttack.contains(px, py)) attack = true;
                 if (btnAction.contains(px, py)) act = true;
+                if (btnWalk.contains(px, py)) walk = true;
             }
         }
 
@@ -223,6 +258,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         engine.inputJump = jump;
         engine.inputAttack = attack;
         engine.inputAction = act;
+        engine.inputWalk = walk;
         return true;
     }
 

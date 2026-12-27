@@ -16,6 +16,9 @@ public class Tile {
     public static final int POTION_LIFE = 12;
     public static final int SWORD = 13;
     public static final int CHOMPER = 14;
+    public static final int POTION_POISON = 15;
+    public static final int POTION_SLOW_FALL = 16;
+    public static final int POTION_INVERT = 17;
 
     public int type;
     public int targetId; // links pressure plate to gate/exit

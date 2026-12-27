@@ -18,7 +18,8 @@ public class Guard {
     public int facing = -1;
     public int hp;
     public int maxHp;
-    public int tier; // 1 = purple/grey, 2 = teal/gold, 3 = crimson vizier
+    public int tier; // 1 = purple/grey, 2 = teal/gold, 3 = crimson vizier, 4 = skeleton, 5 = shadow prince
+    public float reviveTimer = 0f;
 
     public State state = State.IDLE;
     public float stateTimer = 0f;
@@ -34,6 +35,14 @@ public class Guard {
         this.maxHp = maxHp;
         this.hp = maxHp;
         this.tier = tier;
+    }
+
+    public boolean isSkeleton() {
+        return tier == 4;
+    }
+
+    public boolean isShadow() {
+        return tier == 5;
     }
 
     public boolean isAlive() {
