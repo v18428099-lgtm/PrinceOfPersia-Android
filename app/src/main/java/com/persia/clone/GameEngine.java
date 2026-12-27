@@ -44,6 +44,8 @@ public class GameEngine {
     private boolean prevAttack = false;
     private boolean prevAction = false;
     private float stepSoundTimer = 0f;
+    private float climbTargetY = 0f;
+    private float climbTargetX = 0f;
 
     public GameEngine(SoundManager sound) {
         this.sound = sound;
@@ -285,6 +287,9 @@ public class GameEngine {
             prince.vx = 0f;
             prince.vy = 0f;
             if (inputUp || jumpPressed) {
+                float targetY = findUpperLedgeFloorY(prince.x, prince.y);
+                climbTargetY = targetY >= 0f ? targetY : (prince.y - 26f);
+                climbTargetX = prince.x + prince.facing * 12f;
                 prince.state = Prince.State.CLIMB_UP;
                 prince.stateTimer = 0f;
                 sound.playStep();
@@ -303,17 +308,18 @@ public class GameEngine {
         if (prince.state == Prince.State.CLIMB_UP) {
             prince.vx = 0f;
             prince.vy = 0f;
-            float climbDuration = 0.42f;
+            float climbDuration = 0.36f;
             float progress = Math.min(1f, prince.stateTimer / climbDuration);
-            float targetFloorY = findUpperLedgeFloorY(prince.x, prince.y);
-            if (targetFloorY < 0f) {
-                targetFloorY = prince.y - 26f;
+            // Pull body smoothly upward and forward onto the locked ledge target
+            if (prince.y > climbTargetY) {
+                prince.y = Math.max(climbTargetY, prince.y - 95f * dt);
             }
-            // Pull body smoothly upward and slightly forward onto the ledge
-            prince.y -= 90f * dt;
-            prince.x += prince.facing * 26f * dt;
-            if (progress >= 1f || prince.y <= targetFloorY) {
-                prince.y = Math.max(0f, targetFloorY);
+            if ((prince.facing > 0 && prince.x < climbTargetX) || (prince.facing < 0 && prince.x > climbTargetX)) {
+                prince.x += prince.facing * 32f * dt;
+            }
+            if (progress >= 1f || prince.y <= climbTargetY) {
+                prince.y = climbTargetY;
+                prince.x = climbTargetX;
                 prince.isOnGround = true;
                 prince.state = Prince.State.IDLE;
                 prince.stateTimer = 0f;
@@ -492,12 +498,23 @@ public class GameEngine {
         if (room == null) return;
         int col = (int) (prince.x / LevelData.TILE_W);
         int row = Math.round(prince.y / LevelData.TILE_H) - 1;
+
+        // Retract spikes that the Prince is not currently standing on
+        for (int r = 0; r < LevelData.ROOM_ROWS; r++) {
+            for (int c = 0; c < LevelData.ROOM_COLS; c++) {
+                Tile tile = room.tiles[r][c];
+                if (tile.type == Tile.SPIKES) {
+                    tile.spikeActive = (r == row && c == col && prince.isOnGround);
+                }
+            }
+        }
+
         Tile t = room.get(row, col);
         if (t == null) return;
 
         if (t.type == Tile.SPIKES) {
-            t.spikeActive = true;
-            if (t.spikeExtend > 0.6f && Math.abs(prince.y - (row + 1) * LevelData.TILE_H) < 12f) {
+            if (t.spikeExtend > 0.65f && prince.isOnGround
+                    && Math.abs(prince.y - (row + 1) * LevelData.TILE_H) < 10f) {
                 if (prince.invulnTimer <= 0f) {
                     prince.takeDamage(1);
                     sound.playHit();
@@ -506,8 +523,8 @@ public class GameEngine {
         } else if (t.type == Tile.CHOMPER) {
             float bladeOpen = (float) Math.abs(Math.sin(t.chomperPhase));
             float tileCenterX = col * LevelData.TILE_W + LevelData.TILE_W * 0.5f;
-            if (bladeOpen < 0.25f && Math.abs(prince.x - tileCenterX) < 10f
-                    && Math.abs(prince.y - (row + 1) * LevelData.TILE_H) < 18f) {
+            if (bladeOpen < 0.22f && Math.abs(prince.x - tileCenterX) < 8f
+                    && Math.abs(prince.y - (row + 1) * LevelData.TILE_H) < 16f) {
                 if (prince.invulnTimer <= 0f) {
                     prince.takeDamage(1);
                     sound.playHit();
