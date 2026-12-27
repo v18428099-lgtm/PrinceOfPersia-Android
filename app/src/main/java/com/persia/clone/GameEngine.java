@@ -330,8 +330,8 @@ public class GameEngine {
             prince.vy = 0f;
             if (inputUp || jumpPressed) {
                 float targetY = findUpperLedgeFloorY(prince.x, prince.y);
-                climbTargetY = targetY >= 0f ? targetY : (prince.y - 26f);
-                climbTargetX = prince.x + prince.facing * 12f;
+                climbTargetY = targetY >= 0f ? targetY : (prince.y - 40f);
+                climbTargetX = prince.x + prince.facing * 24f;
                 prince.state = Prince.State.CLIMB_UP;
                 prince.stateTimer = 0f;
                 sound.playStep();
@@ -902,7 +902,7 @@ public class GameEngine {
     private float findUpperLedgeFloorY(float x, float y) {
         LevelData.Room room = getCurrentRoom();
         if (room == null) return -1f;
-        int row = (int) ((y - 26f) / LevelData.TILE_H);
+        int row = (int) ((y - 50f) / LevelData.TILE_H);
         if (row >= 0 && row < LevelData.ROOM_ROWS) {
             return (row + 1) * LevelData.TILE_H;
         }
