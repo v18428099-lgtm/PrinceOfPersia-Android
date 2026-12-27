@@ -400,6 +400,10 @@ public class GameEngine {
                 prince.stateTimer = 0f;
                 prince.vx = 0f;
             } else if (inputDown) {
+                // Pick up nearby sword or potions when crouching (classic MS-DOS behavior)
+                if (tryInteractWithTile()) {
+                    return;
+                }
                 // If near a ledge edge or above an open shaft, lower down into HANG or drop!
                 if (tryLowerDownLedge()) {
                     return;
